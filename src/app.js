@@ -10,7 +10,7 @@ import { createEnrollment } from "./enrollment-service.js";
 // Importar consulta de salud de PostgreSQL.
 import { checkDatabase, pool } from "./db.js";
 // Importar normalización de errores.
-import { publicError } from "./errors.js";
+import { AppError, publicError } from "./errors.js";
 // Importar logger estructurado.
 import { log } from "./logger.js";
 // Rutas de administración de catálogos y reportes exportables.
@@ -19,6 +19,17 @@ import { reportsRouter } from "./reports.js";
 
 // Crear la instancia principal de Express.
 export const app = express();
+
+// Asignar o aceptar un identificador de correlación por petición.
+app.use((req, res, next) => {
+  // Reutilizar el identificador recibido o generar uno nuevo.
+  const supplied = req.header("x-request-id");
+  req.requestId = supplied && supplied.length <= 100 ? supplied : randomUUID();
+  // Devolver el identificador para correlación desde el cliente.
+  res.setHeader("x-request-id", req.requestId);
+  // Continuar con el siguiente middleware o ruta.
+  next();
+});
 
 // Habilitar lectura de cuerpos JSON con un límite pequeño.
 app.use(express.json({ limit: "32kb" }));
@@ -29,16 +40,6 @@ const currentDirectory = path.dirname(currentFile);
 
 // Publicar HTML, CSS y JavaScript del navegador desde el mismo servicio.
 app.use(express.static(path.resolve(currentDirectory, "../public")));
-
-// Asignar o aceptar un identificador de correlación por petición.
-app.use((req, res, next) => {
-  // Reutilizar el identificador recibido o generar uno nuevo.
-  req.requestId = req.header("x-request-id") || randomUUID();
-  // Devolver el identificador para correlación desde el cliente.
-  res.setHeader("x-request-id", req.requestId);
-  // Continuar con el siguiente middleware o ruta.
-  next();
-});
 
 // Exponer un endpoint de liveness que confirma que el proceso está activo.
 app.get("/health/live", (req, res) => {
@@ -55,7 +56,7 @@ app.get("/health/ready", async (req, res, next) => {
     res.status(200).json({ status: "ready", requestId: req.requestId });
   } catch (error) {
     // Delegar el fallo al middleware centralizado.
-    next(error);
+    next(new AppError("Base de datos no disponible.", "NOT_READY", 503));
   }
 });
 
@@ -199,8 +200,7 @@ app.use((error, req, res, next) => {
   // Registrar el error técnico en stdout con identificador de correlación.
   log("ERROR", "request_failed", {
     request_id: req.requestId,
-    error_code: safe.code,
-    internal_message: error.message
+    error_code: safe.code
   });
   // Enviar únicamente el mensaje público y el código controlado.
   res.status(safe.status).json({

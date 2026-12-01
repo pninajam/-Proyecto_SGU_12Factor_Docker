@@ -97,6 +97,19 @@ const schema = `
     (3, 'MATE-110', 'A', 1, 20, 0, 3),
     (4, 'ADMI-120', 'A', 1, 25, 0, 4)
   ON CONFLICT (id) DO UPDATE SET career_id = EXCLUDED.career_id;
+  -- Los datos de demostración usan IDs explícitos. Conserva la secuencia avanzada
+  -- si la migración ya se ejecutó y se incorporaron registros nuevos.
+
+  SELECT setval('academic_periods_id_seq', GREATEST((SELECT MAX(id) FROM academic_periods),
+    (SELECT last_value FROM academic_periods_id_seq)));
+  SELECT setval('faculties_id_seq', GREATEST((SELECT MAX(id) FROM faculties),
+    (SELECT last_value FROM faculties_id_seq)));
+  SELECT setval('careers_id_seq', GREATEST((SELECT MAX(id) FROM careers),
+    (SELECT last_value FROM careers_id_seq)));
+  SELECT setval('students_id_seq', GREATEST((SELECT MAX(id) FROM students),
+    (SELECT last_value FROM students_id_seq)));
+  SELECT setval('sections_id_seq', GREATEST((SELECT MAX(id) FROM sections),
+    (SELECT last_value FROM sections_id_seq)));
 `;
 
 // Ejecutar la migración como proceso puntual, no como parte de cada petición HTTP.

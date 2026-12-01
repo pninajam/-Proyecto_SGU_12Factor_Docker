@@ -2,15 +2,15 @@
 const env = process.env;
 
 // Convertir una variable a entero y rechazar valores inválidos.
-function readInteger(name, fallback) {
+function readInteger(name, fallback, maximum) {
   // Obtener el valor de entorno o usar el valor predeterminado.
   const raw = env[name] ?? String(fallback);
   // Convertir el texto recibido a número entero.
-  const value = Number.parseInt(raw, 10);
+  const value = Number(raw);
   // Comprobar que el resultado sea un entero válido.
-  if (!Number.isInteger(value)) {
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 1 || value > maximum) {
     // Detener el arranque porque la configuración es inválida.
-    throw new Error(`La variable ${name} debe ser un número entero.`);
+    throw new Error(`La variable ${name} debe ser un entero entre 1 y ${maximum}.`);
   }
   // Devolver el valor validado.
   return value;
@@ -34,11 +34,11 @@ export const config = Object.freeze({
   // Identificar el entorno sin incluir secretos.
   appEnv: env.APP_ENV ?? "development",
   // Definir el puerto HTTP y permitir su modificación por entorno.
-  port: readInteger("PORT", 8080),
+  port: readInteger("PORT", 8080, 65535),
   // Resolver el host del servicio PostgreSQL.
   dbHost: required("DB_HOST"),
   // Resolver el puerto TCP de PostgreSQL.
-  dbPort: readInteger("DB_PORT", 5432),
+  dbPort: readInteger("DB_PORT", 5432, 65535),
   // Resolver el nombre de la base de datos.
   dbDatabase: required("DB_DATABASE"),
   // Resolver el usuario de conexión.
@@ -46,5 +46,5 @@ export const config = Object.freeze({
   // Resolver la contraseña desde el entorno de ejecución.
   dbPassword: required("DB_PASSWORD"),
   // Configurar el tiempo máximo de espera de conexión.
-  dbConnectTimeoutMs: readInteger("DB_CONNECT_TIMEOUT_MS", 3000)
+  dbConnectTimeoutMs: readInteger("DB_CONNECT_TIMEOUT_MS", 3000, 2147483647)
 });
