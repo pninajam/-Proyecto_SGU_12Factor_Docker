@@ -20,6 +20,12 @@ export function publicError(error) {
     // Devolver estado, código y mensaje permitidos para el consumidor.
     return { status: error.status, code: error.code, message: error.message };
   }
+  if (error.type === "entity.parse.failed") {
+    return { status: 400, code: "INVALID_JSON", message: "El cuerpo JSON es inválido." };
+  }
+  if (error.type === "entity.too.large") {
+    return { status: 413, code: "PAYLOAD_TOO_LARGE", message: "El cuerpo excede el tamaño permitido." };
+  }
   // Ocultar detalles internos de errores inesperados.
   return {
     status: 500,
