@@ -1,0 +1,48 @@
+
+name: SGU CI
+
+on:
+  push:
+    branches:
+      - main
+      - feature/semana16-cicd
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validar-sgu:
+    name: Validar SGU
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar pruebas unitarias
+        run: npm test
+
+      - name: Validar contrato OpenAPI
+        run: npx --yes @redocly/cli lint docs/openapi.yaml
+
+      - name: Ejecutar pruebas de integración con PostgreSQL 17
+        run: docker compose -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
+
+      - name: Detener contenedores de prueba
+        if: always()
+        run: docker compose -f compose.test.yaml down -v
+
+      - name: Construir imagen Docker
+        run: docker build -t sgu-api:ci .
