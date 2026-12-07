@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
+    "test:integration": "node --test integration/*.test.js",
     "migrate": "node src/scripts/migrate.js"
   },
   "dependencies": {
